@@ -1,0 +1,118 @@
+Create a simple English learning website with a calm lofi Pomodoro study design.
+
+The website should be full screen, minimal, and focused. The background must be an anime or lofi style study illustration with warm colors. Add a light blur or glass overlay so text and controls are easy to read. The overall feeling should be quiet, relaxing, and suitable for long study sessions.
+
+At the center of the screen, place a large Pomodoro timer. The timer should display minutes and seconds and show whether the user is in Study mode or Break mode. Surround the timer with a circular progress indicator. Add controls for play, pause, and skip. Allow users to customize study time and break time.
+
+Provide two main modes: Pomodoro mode and Study mode. Users should be able to switch between these modes easily using a small button or sidebar.
+
+In Study mode, include the following features:
+
+Vocabulary section
+
+Include a search bar for looking up English words using a free dictionary API.
+Also include pre-made vocabulary sets divided by CEFR levels: A1, A2, B1, and B2.
+Vocabulary data must be loaded from an Excel file (.xlsx).
+Create a sample Excel file with the columns:
+word, pronunciation, meaning_vi, example, level (A1, A2, B1, B2).
+
+Daily quote section
+Show one English sentence per day with a Vietnamese translation.
+The quote can be fetched from a free public quote API or an online source.
+
+Podcast section
+include simple audio playback.
+Each podcast should show a title, a short description, and play or pause controls.
+You can use sample or open-source audio files.
+
+Leaderboard
+Rank users based on the number of vocabulary words they have learned or the number of Pomodoro sessions they have completed.
+
+Authentication and database
+Use Firebase Authentication with email and password login.
+Use Firebase Firestore as the ONLY database.
+Do NOT use PostgreSQL, MySQL, SQLite, or any SQL database.
+Store user progress, vocabulary learning count, Pomodoro statistics, and leaderboard data in Firestore.
+
+Firestore structure example:
+users/{userId}
+email
+wordsLearned
+pomodoroSessions
+lastStudyDate
+vocabulary/{wordId}
+word
+pronunciation
+meaning_vi
+example
+level
+
+Use simple and clean code. The tech stack can be plain HTML, CSS, and JavaScript, or React if needed. A backend is optional since Firebase can be used directly from the frontend.
+If real APIs are not available, use mock data first.
+
+Provide:
+clear instructions on how to run the project
+Firebase setup instructions
+instructions for importing the Excel vocabulary file into Firestore
+The goal is not to be feature-heavy, but to create a beautiful, calm, and effective English study website inspired by lofi Pomodoro study apps.
+
+beside, Add a vocabulary import system that reads data from an Excel (.xlsx) file and uploads it to Firebase Firestore.
+Requirements:
+Use a JavaScript library such as xlsx (SheetJS) to parse the Excel file.
+The Excel file will contain the following columns:
+- word
+- pronunciation
+- meaning_vi
+- example
+- level
+
+Each row in the Excel file should become one document in the Firestore collection:
+vocabulary
+
+Example Firestore document structure:
+vocabulary/{autoId}
+{
+  word: "absolutely",
+  pronunciation: "/ˈæb.sə.luːt.li/",
+  meaning_vi: "hoàn toàn",
+  example: "I absolutely agree with you.",
+  level: "B1"
+}
+
+Implementation details:
+Provide a small "Import Vocabulary" admin page where an Excel file can be uploaded.
+When the user uploads the file:
+Parse the Excel file using the xlsx library.
+Convert rows to JSON objects.
+Upload each row to Firestore using batch writes.
+Prevent duplicate words by checking if a word already exists in Firestore before inserting.
+Example technologies:
+- JavaScript
+- Firebase SDK
+- Firestore
+- SheetJS (xlsx)
+
+Also include:
+- a sample vocabulary.xlsx file
+- instructions on how to upload the file and import the vocabulary data into Firestore.
+
+Use Firebase directly from the frontend using the official Firebase Web SDK.
+
+Do NOT create a custom REST API for database operations.
+Do NOT create a separate backend database layer.
+
+All data operations must use Firebase SDK functions such as:
+
+- initializeApp
+- getFirestore
+- collection
+- addDoc
+- getDocs
+- query
+- where
+- updateDoc
+
+This project should function as a client-side web app using Firebase services.
+
+If Firebase configuration is not available during development, first implement the system using mock data stored in JSON files.
+Design the code so that the data layer can later be easily switched to Firebase Firestore.
