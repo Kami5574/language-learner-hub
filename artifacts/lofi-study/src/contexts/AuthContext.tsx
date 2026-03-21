@@ -1,16 +1,21 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
   onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
   User,
 } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { IS_MOCK_MODE, auth } from "@/lib/firebase";
 import { createUserProfile, getUserProfile, UserProfile } from "@/lib/firebaseService";
 
+interface MockUser {
+  uid: string;
+  email: string;
+}
+
 interface AuthContextType {
-  user: User | null;
+  user: MockUser | null;
   userProfile: UserProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
@@ -21,8 +26,14 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+const MOCK_USER_KEY = "lofi_mock_user";
+
+function toMockUser(u: User): MockUser {
+  return { uid: u.uid, email: u.email ?? "" };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<MockUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -34,12 +45,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    if (IS_MOCK_MODE) {
+      try {
+        const saved = localStorage.getItem(MOCK_USER_KEY);
+        if (saved) {
+          const mockUser = JSON.parse(saved) as MockUser;
+          setUser(mockUser);
+          getUserProfile(mockUser.uid).then((p) => setUserProfile(p));
+        }
+      } catch {}
+      setLoading(false);
+      return;
+    }
+
+    if (!auth) {
+      setLoading(false);
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
       if (firebaseUser) {
-        const profile = await getUserProfile(firebaseUser.uid);
+        const mu = toMockUser(firebaseUser);
+        setUser(mu);
+        const profile = await getUserProfile(mu.uid);
         setUserProfile(profile);
       } else {
+        setUser(null);
         setUserProfile(null);
       }
       setLoading(false);
@@ -48,15 +79,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
+    if (IS_MOCK_MODE) {
+      const mockUser: MockUser = { uid: `mock_${email}`, email };
+      localStorage.setItem(MOCK_USER_KEY, JSON.stringify(mockUser));
+      setUser(mockUser);
+      let profile = await getUserProfile(mockUser.uid);
+      if (!profile) {
+        await createUserProfile(mockUser.uid, email);
+        profile = await getUserProfile(mockUser.uid);
+      }
+      setUserProfile(profile);
+      return;
+    }
+    if (!auth) throw new Error("Firebase not configured. Please add your Firebase keys.");
     await signInWithEmailAndPassword(auth, email, password);
   };
 
   const register = async (email: string, password: string) => {
+    if (IS_MOCK_MODE) {
+      const mockUser: MockUser = { uid: `mock_${email}`, email };
+      localStorage.setItem(MOCK_USER_KEY, JSON.stringify(mockUser));
+      setUser(mockUser);
+      await createUserProfile(mockUser.uid, email);
+      const profile = await getUserProfile(mockUser.uid);
+      setUserProfile(profile);
+      return;
+    }
+    if (!auth) throw new Error("Firebase not configured. Please add your Firebase keys.");
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await createUserProfile(cred.user.uid, email);
   };
 
   const logout = async () => {
+    if (IS_MOCK_MODE) {
+      localStorage.removeItem(MOCK_USER_KEY);
+      setUser(null);
+      setUserProfile(null);
+      return;
+    }
+    if (!auth) return;
     await signOut(auth);
   };
 
