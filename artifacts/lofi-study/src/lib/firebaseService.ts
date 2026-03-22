@@ -186,8 +186,8 @@ export async function importVocabularyFromExcel(
 }
 
 export async function getLeaderboard(): Promise<LeaderboardEntry[]> {
-  if (IS_MOCK_MODE) return mockLeaderboard;
-  if (!db) return mockLeaderboard;
+  if (IS_MOCK_MODE) return [];
+  if (!db) return [];
   try {
     const q = query(collection(db, "users"), orderBy("wordsLearned", "desc"), limit(10));
     const snapshot = await getDocs(q);

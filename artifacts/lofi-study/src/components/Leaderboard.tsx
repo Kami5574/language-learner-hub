@@ -67,6 +67,11 @@ export default function Leaderboard() {
             <div key={i} className="h-14 rounded-xl bg-white/5 animate-pulse" />
           ))}
         </div>
+      ) : sorted.length === 0 ? (
+        <div className="text-center py-8 text-white/30 text-sm">
+          <div className="text-3xl mb-2">🏆</div>
+          No rankings yet. Start studying and complete Pomodoro sessions to appear here!
+        </div>
       ) : (
         <div className="space-y-2">
           {sorted.map((entry) => (
