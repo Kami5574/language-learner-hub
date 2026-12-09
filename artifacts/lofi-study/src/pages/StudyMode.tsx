@@ -1,24 +1,32 @@
 import { useState } from "react";
-import { BookOpen, Headphones, Quote, Trophy, Upload, LogOut, User } from "lucide-react";
+import { BookOpen, Headphones, Quote, Trophy, Upload, LogOut, User, Loader2, Bot, Gamepad2, Mic } from "lucide-react";
 import VocabularySection from "@/components/VocabularySection";
 import DailyQuote from "@/components/DailyQuote";
 import PodcastSection from "@/components/PodcastSection";
 import Leaderboard from "@/components/Leaderboard";
 import ImportVocab from "@/components/ImportVocab";
+import LearningAgent from "@/components/LearningAgent";
 import PomodoroTimer from "@/components/PomodoroTimer";
+import GamesSection from "@/components/GamesSection";
+import PracticeMain from "@/components/practice/PracticeMain";
 import { useAuth } from "@/contexts/AuthContext";
 
 const TABS = [
   { id: "vocab", label: "Vocabulary", icon: BookOpen },
   { id: "quote", label: "Daily Quote", icon: Quote },
-  { id: "podcast", label: "Podcast", icon: Headphones },
+  { id: "podcast", label: "Podcast/Music", icon: Headphones },
   { id: "leaderboard", label: "Leaderboard", icon: Trophy },
+  { id: "agent", label: "Learning Agent", icon: Bot },
+  { id: "games", label: "Games", icon: Gamepad2 },
+  { id: "lsr", label: "Practice", icon: Mic },
   { id: "import", label: "Import", icon: Upload },
 ];
 
 export default function StudyMode() {
   const { user, userProfile, logout } = useAuth();
   const [activeTab, setActiveTab] = useState("vocab");
+  const [hasActiveMusic, setHasActiveMusic] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   return (
     <div className="min-h-screen flex flex-col relative overflow-hidden">
@@ -34,8 +42,8 @@ export default function StudyMode() {
       <div className="relative z-10 flex flex-col min-h-screen">
         <header className="flex items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">🍵</span>
-            <span className="text-white font-bold text-lg">Lofi Study</span>
+            <span className="material-symbols-outlined text-amber-500/80" style={{ fontSize: "28px" }}>local_cafe</span>
+            <span className="text-white font-bold text-lg">ZenLingo</span>
           </div>
           <div className="flex items-center gap-3">
             {user && (
@@ -73,19 +81,27 @@ export default function StudyMode() {
               className="rounded-2xl border border-white/15 overflow-x-auto"
               style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(12px)" }}
             >
-              <div className="flex p-1.5 gap-1 min-w-max">
+              <div className="flex p-1.5 gap-1 min-w-max w-full">
                 {TABS.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
                     onClick={() => setActiveTab(id)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all whitespace-nowrap ${
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all whitespace-nowrap ${id === "import" ? "ml-auto" : ""} ${
                       activeTab === id
                         ? "bg-amber-500/80 text-white shadow-sm"
+                        : id === "import" && isImporting
+                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-[0_0_10px_rgba(245,158,11,0.3)] animate-pulse"
+                        : id === "podcast" && hasActiveMusic
+                        ? "bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-[0_0_10px_rgba(14,165,233,0.3)] animate-pulse"
                         : "text-white/60 hover:text-white hover:bg-white/10"
                     }`}
                   >
-                    <Icon size={15} />
-                    {label}
+                    {id === "import" && isImporting ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <Icon size={15} />
+                    )}
+                    {label.toLowerCase()}
                   </button>
                 ))}
               </div>
@@ -97,9 +113,24 @@ export default function StudyMode() {
             >
               {activeTab === "vocab" && <VocabularySection />}
               {activeTab === "quote" && <DailyQuote />}
-              {activeTab === "podcast" && <PodcastSection />}
+              <div className={activeTab === "podcast" ? "block" : "hidden"}>
+                <PodcastSection onMusicStateChange={setHasActiveMusic} />
+              </div>
               {activeTab === "leaderboard" && <Leaderboard />}
-              {activeTab === "import" && <ImportVocab />}
+              <div className={activeTab === "import" ? "block" : "hidden"}>
+                <ImportVocab onImportingChange={setIsImporting} />
+              </div>
+              <div className={activeTab === "games" ? "h-full" : "hidden"}>
+                <GamesSection />
+              </div>
+              <div className={activeTab === "lsr" ? "h-full w-full" : "hidden"}>
+                <PracticeMain />
+              </div>
+              <div className={activeTab === "agent" ? "relative h-full w-full" : "hidden"}>
+                <div className="absolute inset-0">
+                  <LearningAgent />
+                </div>
+              </div>
             </div>
           </div>
         </div>

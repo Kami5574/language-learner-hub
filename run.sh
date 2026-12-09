@@ -1,0 +1,4 @@
+#!/bin/bash
+PORT=4000 pnpm --filter @workspace/api-server run dev &
+PORT=3000 BASE_PATH=/ pnpm --filter @workspace/lofi-study run dev &
+wait

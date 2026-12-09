@@ -20,7 +20,7 @@ export default function PomodoroMode() {
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2">
             <span className="text-xl">🍵</span>
-            <span className="text-white/80 font-medium text-sm">Lofi Study</span>
+            <span className="text-white/80 font-medium text-sm">ZenLingo</span>
           </div>
           {user && (
             <div className="flex items-center gap-2">

@@ -11,20 +11,26 @@ export default function DailyQuote() {
 
   const loadQuote = async () => {
     setLoading(true);
-    const dayIndex = new Date().getDay();
-    const localQuote = dailyQuotes[dayIndex % dailyQuotes.length];
-
-    try {
-      const res = await fetch("https://api.quotable.io/random?tags=inspirational,wisdom&maxLength=120");
-      if (res.ok) {
-        const data = await res.json();
-        setQuote({ en: data.content, vi: localQuote.vi });
+    const now = new Date();
+    const todayUTC = `${now.getUTCFullYear()}-${now.getUTCMonth() + 1}-${now.getUTCDate()}`;
+    
+    const storedDate = localStorage.getItem("dailyQuoteDate");
+    const storedQuoteStr = localStorage.getItem("dailyQuoteData");
+    
+    if (storedDate === todayUTC && storedQuoteStr) {
+      try {
+        setQuote(JSON.parse(storedQuoteStr));
         setLoading(false);
         return;
+      } catch (e) {
+        // Fallback if parse fails
       }
-    } catch {}
-
-    setQuote(localQuote);
+    }
+    
+    const randomQuote = dailyQuotes[Math.floor(Math.random() * dailyQuotes.length)];
+    setQuote(randomQuote);
+    localStorage.setItem("dailyQuoteDate", todayUTC);
+    localStorage.setItem("dailyQuoteData", JSON.stringify(randomQuote));
     setLoading(false);
   };
 
@@ -39,11 +45,14 @@ export default function DailyQuote() {
 
   return (
     <div className="rounded-2xl p-5 border border-amber-400/20" style={{ background: "rgba(251,191,36,0.06)" }}>
-      <div className="text-amber-300/60 text-xs uppercase tracking-widest mb-3">✨ Quote of the Day</div>
+      <div className="flex items-center gap-1.5 text-amber-300/60 text-xs uppercase tracking-widest mb-3">
+        <span className="material-symbols-outlined text-[14px]">auto_awesome</span> Quote of the Day
+      </div>
       <blockquote className="text-white font-medium text-base leading-relaxed">
         "{quote.en}"
       </blockquote>
       <p className="text-white/50 text-sm mt-2 italic">{quote.vi}</p>
+      <p className="text-amber-200/30 text-[10px] mt-4 italic text-right">Daily quote resets everyday at 00:00 (UTC)</p>
     </div>
   );
 }

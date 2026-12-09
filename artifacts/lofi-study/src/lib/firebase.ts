@@ -2,9 +2,7 @@ import { initializeApp, FirebaseApp } from "firebase/app";
 import { getAuth, Auth } from "firebase/auth";
 import { getFirestore, Firestore } from "firebase/firestore";
 
-export const IS_MOCK_MODE =
-  !import.meta.env.VITE_FIREBASE_API_KEY ||
-  import.meta.env.VITE_FIREBASE_API_KEY === "demo-key";
+export const IS_MOCK_MODE = false;
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
@@ -12,12 +10,13 @@ let db: Firestore | null = null;
 
 if (!IS_MOCK_MODE) {
   const firebaseConfig = {
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: import.meta.env.VITE_FIREBASE_APP_ID,
+    apiKey: "AIzaSyAUA0-WUDSMskxxCKIlXbr58nxVoohbcXE",
+    authDomain: "english-learn-project-d0cf9.firebaseapp.com",
+    projectId: "english-learn-project-d0cf9",
+    storageBucket: "english-learn-project-d0cf9.firebasestorage.app",
+    messagingSenderId: "284388566594",
+    appId: "1:284388566594:web:365dff5cd15a6a228f6fdb",
+    measurementId: "G-FSCK76SG3P"
   };
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);

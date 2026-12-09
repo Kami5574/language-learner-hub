@@ -4,6 +4,8 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut,
+  GoogleAuthProvider,
+  signInWithPopup,
   User,
 } from "firebase/auth";
 import { IS_MOCK_MODE, auth } from "@/lib/firebase";
@@ -19,6 +21,7 @@ interface AuthContextType {
   userProfile: UserProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -67,7 +70,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (firebaseUser) {
         const mu = toMockUser(firebaseUser);
         setUser(mu);
-        const profile = await getUserProfile(mu.uid);
+        let profile = await getUserProfile(mu.uid);
+        if (!profile) {
+          await createUserProfile(mu.uid, firebaseUser.email || "");
+          profile = await getUserProfile(mu.uid);
+        }
         setUserProfile(profile);
       } else {
         setUser(null);
@@ -110,6 +117,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await createUserProfile(cred.user.uid, email);
   };
 
+  const loginWithGoogle = async () => {
+    console.log(">>> [AuthContext] loginWithGoogle called. IS_MOCK_MODE:", IS_MOCK_MODE);
+    if (IS_MOCK_MODE) {
+      const email = "mock-google@gmail.com";
+      const mockUser: MockUser = { uid: `mock_google`, email };
+      localStorage.setItem(MOCK_USER_KEY, JSON.stringify(mockUser));
+      setUser(mockUser);
+      let profile = await getUserProfile(mockUser.uid);
+      if (!profile) {
+        await createUserProfile(mockUser.uid, email);
+        profile = await getUserProfile(mockUser.uid);
+      }
+      setUserProfile(profile);
+      return;
+    }
+    if (!auth) throw new Error("Firebase not configured.");
+    
+    try {
+      console.log(">>> [AuthContext] Triggering signInWithPopup");
+      const provider = new GoogleAuthProvider();
+      const cred = await signInWithPopup(auth, provider);
+      console.log(">>> [AuthContext] signInWithPopup returned credentials for user:", cred.user?.uid);
+      
+      console.log(">>> [AuthContext] Fetching user profile from Firestore");
+      const profile = await getUserProfile(cred.user.uid);
+      if (!profile) {
+        console.log(">>> [AuthContext] User profile does NOT exist in Firestore. Creating one...");
+        await createUserProfile(cred.user.uid, cred.user.email ?? "");
+        console.log(">>> [AuthContext] Profile successfully created for:", cred.user.uid);
+      } else {
+        console.log(">>> [AuthContext] Profile already exists:", profile);
+      }
+    } catch (error) {
+      console.error(">>> [AuthContext] Error occurred during signInWithPopup or Firestore operation:", error);
+      throw error;
+    }
+  };
+
   const logout = async () => {
     if (IS_MOCK_MODE) {
       localStorage.removeItem(MOCK_USER_KEY);
@@ -122,7 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userProfile, loading, login, register, logout, refreshProfile }}>
+    <AuthContext.Provider value={{ user, userProfile, loading, login, loginWithGoogle, register, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

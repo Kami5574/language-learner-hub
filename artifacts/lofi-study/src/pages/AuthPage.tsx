@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { FaGoogle } from "react-icons/fa";
 
 export default function AuthPage() {
-  const { login, register } = useAuth();
+  const { login, register, loginWithGoogle } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,7 +22,30 @@ export default function AuthPage() {
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Authentication failed";
-      setError(msg.replace("Firebase: ", "").replace(/\(auth\/.*\)\.?/, "").trim());
+      if (msg.includes("auth/invalid-credential") || msg.includes("auth/user-not-found") || msg.includes("auth/wrong-password")) {
+        setError("incorrect information or not exists");
+      } else {
+        // Ensure we display the full Firebase message to help diagnose other issues (like operation-not-allowed)
+        setError(msg.replace("Firebase: ", "").trim());
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setError("");
+    setLoading(true);
+    console.log(">>> [AuthPage] Starting Google Login button click");
+    try {
+      await loginWithGoogle();
+      console.log(">>> [AuthPage] Google Login successful");
+    } catch (err: any) {
+      console.error(">>> [AuthPage] Catching error from loginWithGoogle:", err);
+      console.error(">>> [AuthPage] Full err object:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
+      const msg = err instanceof Error ? err.message : (typeof err === 'string' ? err : "Google Auth failed");
+      setError(msg);
+      alert("Google login error: " + msg);
     } finally {
       setLoading(false);
     }
@@ -44,8 +68,10 @@ export default function AuthPage() {
           style={{ background: "rgba(255,255,255,0.12)", backdropFilter: "blur(24px)" }}
         >
           <div className="text-center mb-8">
-            <div className="text-5xl mb-3">🍵</div>
-            <h1 className="text-3xl font-bold text-white">Lofi Study</h1>
+            <div className="mb-3 flex justify-center text-amber-500/80">
+              <span className="material-symbols-outlined" style={{ fontSize: "48px" }}>local_cafe</span>
+            </div>
+            <h1 className="text-3xl font-bold text-white">ZenLingo</h1>
             <p className="text-amber-200/80 mt-1 text-sm">Your calm English learning space</p>
           </div>
 
@@ -110,8 +136,26 @@ export default function AuthPage() {
             </button>
           </form>
 
-          <p className="text-center text-xs text-white/40 mt-6">
-            Study smarter, not harder 📚
+          <div className="relative mt-6 mb-4">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-white/10" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="px-2 text-white/50" style={{ background: "rgba(50, 20, 10, 0.4)" }}>Or continue with</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={loading}
+            className="w-full py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-medium transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <FaGoogle /> Google
+          </button>
+
+          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-white/40 mt-6">
+            Study smarter, not harder <span className="material-symbols-outlined text-[16px] mb-0.5">menu_book</span>
           </p>
         </div>
       </div>

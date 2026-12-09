@@ -1,14 +1,17 @@
 import { useState, useEffect } from "react";
 import { Search, Volume2, BookOpen, CheckCircle } from "lucide-react";
-import { getVocabularyByLevel, searchVocabulary, markWordLearned, VocabWord } from "@/lib/firebaseService";
+import { getVocabularyByLevelPaginated, searchVocabulary, toggleWordLearned, VocabWord } from "@/lib/firebaseService";
 import { useAuth } from "@/contexts/AuthContext";
 
-const LEVELS = ["A1", "A2", "B1", "B2"];
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2", "ALL"];
 const LEVEL_COLORS: Record<string, string> = {
   A1: "bg-green-500/20 text-green-300 border-green-400/30",
   A2: "bg-blue-500/20 text-blue-300 border-blue-400/30",
   B1: "bg-purple-500/20 text-purple-300 border-purple-400/30",
   B2: "bg-rose-500/20 text-rose-300 border-rose-400/30",
+  C1: "bg-yellow-500/20 text-yellow-300 border-yellow-400/30",
+  C2: "bg-indigo-500/20 text-indigo-300 border-indigo-400/30",
+  ALL: "bg-sky-500/20 text-sky-300 border-sky-400/30",
 };
 
 export default function VocabularySection() {
@@ -23,15 +26,38 @@ export default function VocabularySection() {
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<"sets" | "search">("sets");
 
+  const [lastDoc, setLastDoc] = useState<any>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+
   useEffect(() => {
     loadWords(selectedLevel);
   }, [selectedLevel]);
 
   const loadWords = async (level: string) => {
     setLoading(true);
-    const data = await getVocabularyByLevel(level);
-    setWords(data);
+    const { words: newWords, lastDoc: newLastDoc, hasMore: more } = await getVocabularyByLevelPaginated(level, 30, null);
+    setWords(newWords);
+    setLastDoc(newLastDoc);
+    setHasMore(more);
     setLoading(false);
+  };
+
+  const loadMoreWords = async () => {
+    if (isLoadingMore || !hasMore) return;
+    setIsLoadingMore(true);
+    const { words: newWords, lastDoc: newLastDoc, hasMore: more } = await getVocabularyByLevelPaginated(selectedLevel, 30, lastDoc);
+    setWords(prev => [...prev, ...newWords]);
+    setLastDoc(newLastDoc);
+    setHasMore(more);
+    setIsLoadingMore(false);
+  };
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
+    if (scrollHeight - scrollTop <= clientHeight + 50) {
+      loadMoreWords();
+    }
   };
 
   const handleSearch = async () => {
@@ -62,16 +88,31 @@ export default function VocabularySection() {
 
   const handleLearnWord = async (wordId: string) => {
     if (!user || !userProfile) return;
-    await markWordLearned(user.uid, wordId, userProfile.learnedWords || [], userProfile.wordsLearned || 0);
+    await toggleWordLearned(user.uid, wordId, userProfile.learnedWords || [], userProfile.score || 0);
     await refreshProfile();
   };
 
   const isLearned = (wordId: string) => userProfile?.learnedWords?.includes(wordId) ?? false;
 
-  const speak = (text: string) => {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
-    window.speechSynthesis.speak(utterance);
+  const speak = (wordObj: VocabWord | string) => {
+    if (typeof wordObj === "string") {
+      const utterance = new SpeechSynthesisUtterance(wordObj);
+      utterance.lang = "en-US";
+      window.speechSynthesis.speak(utterance);
+      return;
+    }
+
+    if (wordObj.audioUrl && wordObj.audioUrl !== "Updating...") {
+      new Audio(wordObj.audioUrl).play().catch(() => {
+        const utterance = new SpeechSynthesisUtterance(wordObj.word);
+        utterance.lang = "en-US";
+        window.speechSynthesis.speak(utterance);
+      });
+    } else {
+      const utterance = new SpeechSynthesisUtterance(wordObj.word);
+      utterance.lang = "en-US";
+      window.speechSynthesis.speak(utterance);
+    }
   };
 
   return (
@@ -81,11 +122,15 @@ export default function VocabularySection() {
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
               tab === t ? "bg-amber-500/80 text-white" : "bg-white/10 text-white/70 hover:bg-white/20"
             }`}
           >
-            {t === "sets" ? "📚 Vocab Sets" : "🔍 Search"}
+            {t === "sets" ? (
+              <><span className="material-symbols-outlined text-[16px]">menu_book</span> Vocab Sets</>
+            ) : (
+              <><span className="material-symbols-outlined text-[16px]">search</span> Search</>
+            )}
           </button>
         ))}
       </div>
@@ -113,15 +158,15 @@ export default function VocabularySection() {
             <div className="rounded-2xl p-4 border border-amber-400/20" style={{ background: "rgba(251,191,36,0.08)" }}>
               <div className="flex items-start justify-between">
                 <div>
-                  <h3 className="text-white font-bold text-xl">{dictResult.word}</h3>
-                  <p className="text-amber-300/80 text-sm">{dictResult.phonetic}</p>
+                  <h3 className="text-white font-bold text-xl">{dictResult.word.toLowerCase()}</h3>
+                  <p className="text-amber-300/80 text-sm">{dictResult.phonetic.toLowerCase()}</p>
                 </div>
                 <button onClick={() => speak(dictResult.word)} className="text-white/50 hover:text-amber-300 transition-colors">
                   <Volume2 size={20} />
                 </button>
               </div>
-              <p className="text-white/80 mt-2">{dictResult.meaning}</p>
-              {dictResult.example && <p className="text-white/50 text-sm mt-1 italic">"{dictResult.example}"</p>}
+              <p className="text-white/80 mt-2">{dictResult.meaning.toLowerCase()}</p>
+              {dictResult.example && <p className="text-white/50 text-sm mt-1 italic">"{dictResult.example.toLowerCase()}"</p>}
             </div>
           )}
 
@@ -129,7 +174,7 @@ export default function VocabularySection() {
             <div className="space-y-2">
               <p className="text-white/50 text-sm">From vocabulary sets:</p>
               {searchResults.map((word) => (
-                <WordCard key={word.id} word={word} isLearned={isLearned(word.id)} onLearn={() => handleLearnWord(word.id)} onSpeak={() => speak(word.word)} />
+                <WordCard key={word.id} word={word} isLearned={isLearned(word.id)} onLearn={() => handleLearnWord(word.id)} onSpeak={() => speak(word)} />
               ))}
             </div>
           )}
@@ -157,10 +202,28 @@ export default function VocabularySection() {
           {loading ? (
             <p className="text-white/50 text-center text-sm py-4">Loading vocabulary...</p>
           ) : (
-            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-              {words.map((word) => (
-                <WordCard key={word.id} word={word} isLearned={isLearned(word.id)} onLearn={() => handleLearnWord(word.id)} onSpeak={() => speak(word.word)} />
-              ))}
+            <div 
+              className="space-y-3 max-h-80 overflow-y-auto pr-1 pb-6" 
+              onScroll={handleScroll}
+              style={{ maskImage: 'linear-gradient(to bottom, black 85%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 85%, transparent 100%)' }}
+            >
+              <div className="flex items-center justify-between text-xs text-white/40 px-1 border-b border-white/5 pb-2">
+                <span className="uppercase tracking-wider font-semibold">
+                  {selectedLevel === "ALL" ? "Total Vocabulary" : `Level ${selectedLevel}`}
+                </span>
+                <span className="bg-white/10 px-2 py-0.5 rounded-full">{words.length} words loaded</span>
+              </div>
+              <div className="space-y-2">
+                {words.map((word) => (
+                  <WordCard key={word.id} word={word} isLearned={isLearned(word.id)} onLearn={() => handleLearnWord(word.id)} onSpeak={() => speak(word)} />
+                ))}
+              </div>
+              {isLoadingMore && (
+                <div className="text-center py-2 text-white/40 text-sm">Loading more...</div>
+              )}
+              {!hasMore && words.length > 0 && (
+                <div className="text-center py-2 text-white/30 text-xs">You've reached the end of the list.</div>
+              )}
               {words.length === 0 && (
                 <p className="text-white/40 text-sm text-center py-4">No vocabulary found for this level. Import from Excel!</p>
               )}
@@ -195,25 +258,31 @@ function WordCard({ word, isLearned, onLearn, onSpeak }: {
     }`}>
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-white font-medium">{word.word}</span>
-            <span className="text-white/40 text-xs">{word.pronunciation}</span>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-white font-medium">{word.word.toLowerCase()}</span>
+            <span className="text-white/40 text-xs">{word.pronunciation.toLowerCase()}</span>
+            <span className="text-amber-200/50 italic text-[10px] px-1.5 py-0.5 rounded-full border border-amber-200/20 uppercase">
+              {word.partOfSpeech || "noun"}
+            </span>
             <span className={`text-xs px-1.5 py-0.5 rounded-full ${LEVEL_COLORS[word.level] || "bg-gray-500/20 text-gray-300"}`}>
               {word.level}
             </span>
           </div>
-          <p className="text-amber-200/80 text-sm mt-0.5">{word.meaning_vi}</p>
-          {word.example && <p className="text-white/40 text-xs mt-0.5 italic truncate">"{word.example}"</p>}
+          <p className="text-amber-100/90 text-sm">{word.meaning_en.toLowerCase()}</p>
         </div>
-        <div className="flex gap-1.5 ml-2 flex-shrink-0">
-          <button onClick={onSpeak} className="text-white/30 hover:text-amber-300 transition-colors">
-            <Volume2 size={14} />
-          </button>
+        <div className="flex gap-2 ml-2 flex-shrink-0 items-center">
+          {word.audioUrl === "Updating..." ? (
+            <span className="text-white/20 text-[10px] font-bold tracking-wider px-2 border border-white/10 rounded-md py-1">Updating...</span>
+          ) : (
+            <button onClick={onSpeak} className="text-amber-400 hover:text-amber-300 transition-colors p-1.5 hover:bg-white/5 rounded-lg">
+              <Volume2 size={16} />
+            </button>
+          )}
           <button
             onClick={onLearn}
-            className={`transition-colors ${isLearned ? "text-green-400" : "text-white/30 hover:text-green-400"}`}
+            className={`transition-colors p-1.5 rounded-lg ${isLearned ? "text-green-400 bg-green-400/10" : "text-white/30 hover:text-green-400 hover:bg-white/5"}`}
           >
-            <CheckCircle size={14} />
+            <CheckCircle size={16} />
           </button>
         </div>
       </div>

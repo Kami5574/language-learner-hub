@@ -1,85 +1,15 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { Play, Pause, SkipForward, Settings } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
-import { updatePomodoroSessions } from "@/lib/firebaseService";
+import { Play, Pause, SkipForward, Settings, X, Plus, Minus } from "lucide-react";
+import { useTimer } from "@/contexts/TimerContext";
 
 interface PomodoroTimerProps {
   compact?: boolean;
 }
 
 export default function PomodoroTimer({ compact = false }: PomodoroTimerProps) {
-  const { user, userProfile, refreshProfile } = useAuth();
-  const [studyMins, setStudyMins] = useState(25);
-  const [breakMins, setBreakMins] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(25 * 60);
-  const [isRunning, setIsRunning] = useState(false);
-  const [isBreak, setIsBreak] = useState(false);
-  const [sessions, setSessions] = useState(0);
-  const [showSettings, setShowSettings] = useState(false);
-  const [tempStudy, setTempStudy] = useState(25);
-  const [tempBreak, setTempBreak] = useState(5);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const totalTime = isBreak ? breakMins * 60 : studyMins * 60;
-  const progress = ((totalTime - timeLeft) / totalTime) * 100;
-  const minutes = Math.floor(timeLeft / 60);
-  const seconds = timeLeft % 60;
-
-  const handleSessionComplete = useCallback(async () => {
-    const newSessions = sessions + 1;
-    setSessions(newSessions);
-    if (user && userProfile) {
-      await updatePomodoroSessions(user.uid, (userProfile.pomodoroSessions || 0) + 1);
-      await refreshProfile();
-    }
-    setIsBreak(true);
-    setTimeLeft(breakMins * 60);
-    setIsRunning(false);
-  }, [sessions, user, userProfile, breakMins, refreshProfile]);
-
-  useEffect(() => {
-    if (isRunning) {
-      intervalRef.current = setInterval(() => {
-        setTimeLeft((t) => {
-          if (t <= 1) {
-            clearInterval(intervalRef.current!);
-            if (!isBreak) {
-              handleSessionComplete();
-            } else {
-              setIsBreak(false);
-              setTimeLeft(studyMins * 60);
-              setIsRunning(false);
-            }
-            return 0;
-          }
-          return t - 1;
-        });
-      }, 1000);
-    } else {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    }
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [isRunning, isBreak, studyMins, handleSessionComplete]);
-
-  const toggle = () => setIsRunning((r) => !r);
-
-  const skip = () => {
-    setIsRunning(false);
-    if (isBreak) {
-      setIsBreak(false);
-      setTimeLeft(studyMins * 60);
-    } else {
-      handleSessionComplete();
-    }
-  };
-
-  const saveSettings = () => {
-    setStudyMins(tempStudy);
-    setBreakMins(tempBreak);
-    setTimeLeft(isBreak ? tempBreak * 60 : tempStudy * 60);
-    setIsRunning(false);
-    setShowSettings(false);
-  };
+  const {
+    studyMins, breakMins, isRunning, isBreak, sessions, progress, minutes, seconds,
+    showSettings, tempStudy, tempBreak, setTempStudy, setTempBreak, setShowSettings, toggle, skip, saveSettings
+  } = useTimer();
 
   const radius = compact ? 60 : 90;
   const circumference = 2 * Math.PI * radius;
@@ -87,8 +17,12 @@ export default function PomodoroTimer({ compact = false }: PomodoroTimerProps) {
 
   return (
     <div className="flex flex-col items-center">
-      <div className={`${isBreak ? "text-green-300" : "text-amber-300"} text-sm font-medium mb-4 tracking-wider uppercase`}>
-        {isBreak ? "☕ Break Time" : "📚 Study Time"}
+      <div className={`${isBreak ? "text-green-300" : "text-amber-300"} flex items-center gap-2 text-sm font-medium mb-4 tracking-wider uppercase`}>
+        {isBreak ? (
+          <><span className="material-symbols-outlined text-[16px]">local_cafe</span> Break Time</>
+        ) : (
+          <><span className="material-symbols-outlined text-[16px]">menu_book</span> Study Time</>
+        )}
       </div>
 
       <div className="relative" style={{ width: compact ? 160 : 240, height: compact ? 160 : 240 }}>
